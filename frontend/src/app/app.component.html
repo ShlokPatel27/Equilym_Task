@@ -1,0 +1,157 @@
+<div class="page">
+  <header class="header">
+    <div>
+      <h1>OPD Management System</h1>
+      <p>Patient registration, appointments and consultations</p>
+    </div>
+    <span class="tag">Clinic Dashboard</span>
+  </header>
+
+  <nav class="tabs">
+    <button [class.active]="activeTab === 'patients'" (click)="activeTab = 'patients'">Patients</button>
+    <button [class.active]="activeTab === 'appointments'" (click)="activeTab = 'appointments'; loadTodayAppointments()">Appointments</button>
+    <button [class.active]="activeTab === 'consultation'" (click)="activeTab = 'consultation'; loadTodayAppointments()">Consultation</button>
+    <button [class.active]="activeTab === 'history'" (click)="activeTab = 'history'; loadPatients()">Patient History</button>
+  </nav>
+
+  <div *ngIf="message" class="alert success">{{ message }}</div>
+  <div *ngIf="errorMessage" class="alert error">{{ errorMessage }}</div>
+
+  <section *ngIf="activeTab === 'patients'" class="panel">
+    <h2>Patient Registration</h2>
+    <form (ngSubmit)="addPatient()" #patientNgForm="ngForm">
+      <div class="form-grid">
+        <label>Patient name
+          <input name="name" [(ngModel)]="patientForm.name" required placeholder="Enter full name">
+        </label>
+        <label>Gender
+          <select name="gender" [(ngModel)]="patientForm.gender" required>
+            <option value="">Select gender</option>
+            <option>Male</option><option>Female</option><option>Other</option>
+          </select>
+        </label>
+        <label>Age
+          <input name="age" type="number" min="0" max="120" [(ngModel)]="patientForm.age" required>
+        </label>
+        <label>Phone number
+          <input name="phone" [(ngModel)]="patientForm.phone" required placeholder="Enter phone number">
+        </label>
+      </div>
+      <button class="primary" type="submit" [disabled]="patientNgForm.invalid">Register Patient</button>
+    </form>
+
+    <div class="section-heading">
+      <h3>Registered Patients</h3>
+      <input class="search" placeholder="Search by name or phone" [(ngModel)]="searchText"
+             (ngModelChange)="loadPatients()" name="search">
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>ID</th><th>Name</th><th>Gender</th><th>Age</th><th>Phone</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let p of patients">
+            <td>{{ p.id }}</td><td>{{ p.name }}</td><td>{{ p.gender }}</td><td>{{ p.age }}</td><td>{{ p.phone }}</td>
+          </tr>
+          <tr *ngIf="patients.length === 0"><td colspan="5" class="empty">No patients found.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section *ngIf="activeTab === 'appointments'" class="panel">
+    <h2>Book Appointment</h2>
+    <form (ngSubmit)="bookAppointment()" #appointmentNgForm="ngForm">
+      <div class="form-grid">
+        <label>Select patient
+          <select name="patientId" [(ngModel)]="appointmentForm.patientId" required>
+            <option [ngValue]="null">Choose a patient</option>
+            <option *ngFor="let p of patients" [ngValue]="p.id">{{ p.name }} ({{ p.phone }})</option>
+          </select>
+        </label>
+        <label>Doctor name
+          <input name="doctorName" [(ngModel)]="appointmentForm.doctorName" required placeholder="Dr. name">
+        </label>
+        <label>Appointment date
+          <input name="appointmentDate" type="date" [(ngModel)]="appointmentForm.appointmentDate" required>
+        </label>
+        <label>Appointment time
+          <input name="appointmentTime" type="time" [(ngModel)]="appointmentForm.appointmentTime" required>
+        </label>
+      </div>
+      <button class="primary" type="submit" [disabled]="appointmentNgForm.invalid || patients.length === 0">Book Appointment</button>
+    </form>
+
+    <div class="section-heading">
+      <h3>Today's Appointments</h3>
+      <button class="secondary" type="button" (click)="loadTodayAppointments()">Refresh</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>ID</th><th>Patient</th><th>Doctor</th><th>Date</th><th>Time</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let a of todayAppointments">
+            <td>{{ a.id }}</td><td>{{ patientName(a.patientId) }}</td><td>{{ a.doctorName }}</td>
+            <td>{{ a.appointmentDate }}</td><td>{{ a.appointmentTime }}</td>
+            <td><span class="status" [class.done]="a.status === 'COMPLETED'">{{ a.status }}</span></td>
+          </tr>
+          <tr *ngIf="todayAppointments.length === 0"><td colspan="6" class="empty">No appointments scheduled for today.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section *ngIf="activeTab === 'consultation'" class="panel">
+    <h2>Doctor Consultation</h2>
+    <p class="hint">Choose one of today's appointments and enter the patient's vitals and notes.</p>
+    <form (ngSubmit)="saveConsultation()" #consultationNgForm="ngForm">
+      <div class="form-grid">
+        <label>Today's appointment
+          <select name="appointmentId" [(ngModel)]="consultationForm.appointmentId" required>
+            <option [ngValue]="null">Choose an appointment</option>
+            <option *ngFor="let a of pendingAppointments" [ngValue]="a.id">
+              #{{ a.id }} - {{ patientName(a.patientId) }} - {{ a.doctorName }} ({{ a.appointmentTime }})
+            </option>
+          </select>
+        </label>
+        <label>Blood pressure
+          <input name="bloodPressure" [(ngModel)]="consultationForm.bloodPressure" required placeholder="e.g. 120/80 mmHg">
+        </label>
+        <label>Temperature
+          <input name="temperature" [(ngModel)]="consultationForm.temperature" required placeholder="e.g. 98.6 °F">
+        </label>
+      </div>
+      <label class="full-label">Consultation notes
+        <textarea name="notes" rows="4" [(ngModel)]="consultationForm.notes" required placeholder="Enter symptoms, observations and advice..."></textarea>
+      </label>
+      <button class="primary" type="submit" [disabled]="consultationNgForm.invalid || pendingAppointments.length === 0">Save & Complete Consultation</button>
+    </form>
+    <p *ngIf="pendingAppointments.length === 0" class="hint">There are no pending appointments for today.</p>
+  </section>
+
+  <section *ngIf="activeTab === 'history'" class="panel">
+    <h2>Completed Consultation History</h2>
+    <label class="history-select">Select patient
+      <select name="historyPatient" [(ngModel)]="historyPatientId" (ngModelChange)="loadHistory()">
+        <option [ngValue]="null">Choose a patient</option>
+        <option *ngFor="let p of patients" [ngValue]="p.id">{{ p.name }} ({{ p.phone }})</option>
+      </select>
+    </label>
+
+    <h3 *ngIf="selectedPatientName">History for {{ selectedPatientName }}</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Consultation ID</th><th>Blood Pressure</th><th>Temperature</th><th>Notes</th><th>Date</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let c of consultations">
+            <td>{{ c.id }}</td><td>{{ c.bloodPressure }}</td><td>{{ c.temperature }}</td>
+            <td>{{ c.notes }}</td><td>{{ c.consultationDate | date:'medium' }}</td>
+          </tr>
+          <tr *ngIf="historyPatientId && consultations.length === 0"><td colspan="5" class="empty">No completed consultations for this patient.</td></tr>
+          <tr *ngIf="!historyPatientId"><td colspan="5" class="empty">Select a patient to view consultation history.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>OPD Management System · Mini Project</footer>
+</div>
